@@ -138,6 +138,21 @@ style() {
     $MVN_COMMAND clean install -T2.0C -DskipTests -Dmaven.javadoc.skip=true -Dmaven.test.skip -DskipBuildImages=true "${MAVEN_ARGS[@]}"
 }
 fast() {
+    # sudo drops the caller environment. The connector UI downloads authorize with this variable.
+    if [ -z "${ARTIFACTORY_TOKEN:-}" ] && [ -f "$HOME/.m2/settings.xml" ]; then
+        ARTIFACTORY_TOKEN="$(/usr/bin/python3 -c '
+import xml.etree.ElementTree as ET
+from pathlib import Path
+tree = ET.parse(Path.home() / ".m2" / "settings.xml")
+servers = tree.getroot().find("servers")
+for server in servers.findall("server"):
+    if server.findtext("id") == "snowflake-releases":
+        print(server.findtext("password") or "", end="")
+        break
+')"
+        export ARTIFACTORY_TOKEN
+    fi
+
     # Source a script, if available, that can speed up the build
     if [ -f "$MVN_FAST_HOOK_FILE" ]; then
         source "$MVN_FAST_HOOK_FILE"
